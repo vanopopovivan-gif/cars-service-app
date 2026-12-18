@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мои машины — офлайн</title>
+<meta name="description" content="Офлайн-версия учёта ТО и расходников по автомобилям: один HTML-файл, данные в браузере.">
+<meta name="theme-color" content="#0b1f2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Мои машины">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root {
+  --bg: #071620;
+  --bg-2: #0b1f2a;
+  --panel: #102a37;
+  --panel-2: #143241;
+  --line: #1d4253;
+  --text: #e7f1f4;
+  --muted: #8fb0bd;
+  --accent: #2ec4b6;
+  --accent-dim: #1d8f85;
+  --ok: #4fd18b;
+  --warn: #ffd166;
+  --danger: #ff6b6b;
+  --expense: #ff9d6e;
+  --radius: 14px;
+  --mono: "DejaVu Sans Mono", "Liberation Mono", "SF Mono", Menlo, Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font-family: "DejaVu Sans", "Liberation Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px; line-height: 1.45; -webkit-text-size-adjust: 100%;
+}
+body {
+  min-height: 100vh;
+  background-image:
+    radial-gradient(1200px 500px at 110% -10%, rgba(46,196,182,.10), transparent 60%),
+    linear-gradient(180deg, #071620 0%, #0a1a24 100%);
+  background-attachment: fixed;
+}
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: .01em; }
+
+/* шапка */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px 16px;
+  background: rgba(7,22,32,.88); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 11px; }
+.brand-mark {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
+  background: linear-gradient(160deg, var(--accent) 0%, var(--accent-dim) 100%);
+  color: #05232a; font-weight: 700; font-size: 19px;
+}
+.topbar h1 { font-size: 18px; }
+.brand-sub { margin: 0; font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+.ghost-btn {
+  appearance: none; border: 1px solid var(--line); background: transparent; color: var(--text);
+  padding: 9px 14px; border-radius: 10px; font: inherit; font-size: 14px; cursor: pointer; min-height: 40px;
+}
+.ghost-btn:active { background: var(--panel-2); }
+.top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.store-ind {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
+  color: var(--muted); background: rgba(20,50,65,.6); white-space: nowrap;
+}
+.store-ind .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.store-ind.ok { color: var(--ok); border-color: rgba(79,209,139,.45); }
+.store-ind.warn { color: var(--warn); border-color: rgba(255,209,102,.45); }
+.store-ind.bad { color: var(--danger); border-color: rgba(255,107,107,.5); }
+.store-banner {
+  margin: 0 0 14px; padding: 11px 13px; border-radius: 11px; font-size: 14px;
+  color: #ffd7a8; background: rgba(255,157,110,.10); border: 1px solid rgba(255,157,110,.45);
+}
+.store-banner b { color: var(--expense); }
+@media (max-width: 560px) {
+  .topbar { flex-wrap: wrap; }
+  .top-actions { width: 100%; justify-content: flex-start; }
+  .top-actions .ghost-btn { flex: 1 1 auto; font-size: 13px; padding: 8px 10px; }
+  .store-ind { order: -1; }
+}
+
+/* каркас */
+.wrap { max-width: 1040px; margin: 0 auto; padding: 16px 14px 40px; display: flex; flex-direction: column; gap: 14px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.panel-head h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.count-badge {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; color: var(--accent);
+  border: 1px solid var(--accent-dim); border-radius: 999px; padding: 2px 10px;
+}
+.link-btn { background: none; border: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; text-decoration: underline; padding: 6px 2px; min-height: 36px; }
+.hintbox { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+
+/* инструкция */
+details.guide { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; }
+details.guide > summary { cursor: pointer; font-weight: 600; color: var(--accent); font-size: 15px; list-style: revert; }
+details.guide h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 6px; }
+details.guide p, details.guide li { font-size: 14px; color: var(--text); margin: 4px 0; }
+details.guide ul { margin: 4px 0; padding-left: 20px; }
+details.guide code { font-family: var(--mono); font-size: 13px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+.warn { color: #ffd7a8 !important; }
+
+/* машины */
+.cars-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.car-card {
+  background: var(--panel-2); border: 1px solid var(--line); border-left: 3px solid var(--line);
+  border-radius: 12px; padding: 11px 13px;
+}
+.car-card.active { border-left-color: var(--accent); }
+.car-card .car-name { font-size: 16px; font-weight: 600; }
+.car-card .car-meta { font-size: 13px; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; margin-top: 3px; }
+.car-card .car-actions { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
+
+/* сводка */
+.totals { display: flex; flex-wrap: wrap; gap: 10px; }
+.total-card {
+  flex: 1 1 150px; background: var(--panel-2); border: 1px solid var(--line);
+  border-left: 3px solid var(--accent); border-radius: 11px; padding: 10px 12px;
+}
+.total-card .cur { font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+.total-card .val { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.total-card.usd { border-left-color: #6fb3ff; }
+.total-card.plain { border-left-color: var(--muted); }
+.kv-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.kv-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.kv-list li:last-child { border-bottom: none; }
+.kv-list .k { color: var(--muted); }
+.kv-list .v { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+/* интервалы / статусы */
+.alerts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.alert-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 11px; padding: 9px 12px;
+}
+.alert-row .an { font-size: 14px; }
+.alert-row .ad { font-size: 12.5px; color: var(--muted); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.badge.ok { color: var(--ok); border-color: rgba(79,209,139,.45); }
+.badge.soon { color: var(--warn); border-color: rgba(255,209,102,.45); }
+.badge.due { color: var(--danger); border-color: rgba(255,107,107,.5); }
+.iv-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.iv-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 600; padding: 4px 6px; }
+.iv-table td { padding: 5px 6px; border-top: 1px solid var(--line); }
+.iv-table input { min-height: 40px; padding: 8px 10px; font-size: 15px; }
+
+/* фильтры и формы */
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > span { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+input, select, textarea {
+  width: 100%; background: var(--bg-2); border: 1px solid var(--line); color: var(--text);
+  border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 16px; min-height: 46px;
+}
+textarea { resize: vertical; font-size: 16px; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+input[type="date"] { min-height: 46px; }
+.entry-form { display: flex; flex-direction: column; gap: 12px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 560px) { .grid-3 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 380px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0; }
+legend { font-size: 12px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; padding: 0 6px; }
+.check { display: flex; align-items: center; gap: 9px; font-size: 14px; color: var(--muted); }
+.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
+.primary-btn {
+  appearance: none; border: none; background: linear-gradient(160deg, var(--accent) 0%, var(--accent-dim) 100%);
+  color: #04212a; font: inherit; font-weight: 700; font-size: 16px; padding: 14px 18px;
+  border-radius: 12px; cursor: pointer; min-height: 52px;
+}
+.primary-btn:active { filter: brightness(.92); }
+.primary-btn.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+.voice-btn {
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--accent-dim);
+  background: rgba(46,196,182,.10); color: var(--accent); border-radius: 999px; padding: 8px 14px;
+  font: inherit; font-size: 14px; cursor: pointer; min-height: 40px;
+}
+.voice-btn.recording { background: var(--accent); color: #04212a; border-color: var(--accent); }
+.voice-btn .mic { width: 10px; height: 10px; border-radius: 50%; background: currentColor; display: inline-block; }
+.voice-btn.recording .mic { animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+.hint {
+  margin: 0 0 12px; font-size: 13px; color: #ffd7a8; background: rgba(255,157,110,.10);
+  border: 1px solid rgba(255,157,110,.35); border-radius: 10px; padding: 10px 12px;
+}
+.msg { margin: 0; font-size: 13px; min-height: 18px; color: var(--muted); }
+.msg.ok { color: var(--ok); }
+.msg.err { color: var(--danger); }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.btn-row > * { flex: 1 1 150px; }
+
+/* таблица */
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table.entries { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 720px; }
+table.entries th {
+  text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
+  color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line);
+}
+table.entries td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.entries tbody tr:last-child td { border-bottom: none; }
+.c-date { white-space: nowrap; width: 92px; }
+.c-mileage { white-space: nowrap; width: 100px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.c-type { width: 150px; }
+.c-price { text-align: right; width: 130px; }
+.c-price .money { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; display: block; white-space: nowrap; }
+.c-price .money2 { color: var(--muted); font-size: 13px; }
+.c-cons { white-space: nowrap; width: 80px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.c-actions { width: 130px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.cell-note { overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
+.cell-date { font-family: var(--mono); font-size: 13px; color: var(--muted); white-space: nowrap; }
+.d-short { display: none; }
+.row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.row-btn {
+  appearance: none; background: var(--bg-2); border: 1px solid var(--line); color: var(--muted);
+  border-radius: 8px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; min-height: 30px;
+}
+.row-btn.del { color: var(--danger); border-color: rgba(255,107,107,.4); }
+.empty { text-align: center; color: var(--muted); padding: 26px 10px; font-size: 14px; }
+
+@media (max-width: 560px) {
+  .panel { padding: 13px; }
+  .table-scroll { overflow-x: visible; }
+  table.entries { min-width: 0; display: block; font-size: 14px; }
+  table.entries thead { display: none; }
+  table.entries tbody { display: block; }
+  table.entries tr {
+    display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "date type amount" "mileage mileage mileage" "note note note" "actions actions actions";
+    gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  table.entries tr:last-child { border-bottom: none; }
+  table.entries td { border: none; padding: 0; }
+  table.entries td.c-date { grid-area: date; width: auto; align-self: center; }
+  table.entries td.c-mileage { grid-area: mileage; width: auto; color: var(--muted); font-size: 13px; }
+  table.entries td.c-type { grid-area: type; width: auto; }
+  table.entries td.c-note { grid-area: note; }
+  table.entries td.c-price { grid-area: amount; width: auto; text-align: right; align-self: center; }
+  table.entries td.c-cons { display: none; }
+  table.entries td.c-actions { grid-area: actions; width: auto; }
+  .d-full { display: none; }
+  .d-short { display: inline; }
+  .empty { grid-column: 1 / -1; }
+}
+
+.foot { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); }
+.file-btn { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.file-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 100px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🚗</span>
+    <div>
+      <h1>Мои машины</h1>
+      <p class="brand-sub">офлайн-версия · ТО, расходники, расход</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span class="store-ind" id="storeInd" title="Состояние локального хранилища"><span class="dot" aria-hidden="true"></span><span id="storeIndText">Хранилище: …</span></span>
+    <button type="button" class="ghost-btn" id="backupBtnTop" title="Скачать резервную копию данных (JSON)">Сохранить копию</button>
+    <button type="button" class="ghost-btn" id="exportCsvBtn" title="Экспорт данных в CSV (Excel)">Экспорт CSV</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="store-banner" id="storeBanner" hidden></div>
+
+  <details class="guide" id="guide">
+    <summary>Как пользоваться</summary>
+    <p class="warn"><b>Это версия, которая работает всегда</b> — независимо от подписки Spru. Приложение целиком находится в этом файле/на этой странице и ничего не спрашивает у сервера. <b>Данные лежат только в этом браузере на этом устройстве</b> и никуда не отправляются, поэтому регулярно жмите <b>«Сохранить копию»</b> и храните файл (например, в облаке).</p>
+
+    <h3>Как открыть файл</h3>
+    <ul>
+      <li><b>На компьютере (Chrome/Edge/Firefox):</b> скачайте файл <code>cars-offline.html</code> и откройте его двойным щелчком — откроется в браузере. Можно также «Файл → Открыть файл».</li>
+      <li><b>На Android:</b> положите файл в папку «Файлы» (например, «Загрузки») и откройте его через <b>Chrome</b>. Открывать из «Файлов» напрямую не стоит: там нет интерфейса приложения.</li>
+      <li><b>На iPhone/iPad:</b> откройте файл через <b>Safari</b> (например, из «Файлов» → «Открыть в Safari»). Внутри Telegram-приложения лучше открыть в Safari.</li>
+      <li>Файл работает <b>без интернета</b>: ни сервер, ни подписка не нужны.</li>
+      <li><b>Если вы открыли эту версию по постоянной ссылке</b> (например, на GitHub Pages), то ставится она как обычное приложение: меню «⋮» → <b>«Установить приложение»</b> / «Добавить на главный экран», а страница работает офлайн (файл service worker кеширует её на устройстве).</li>
+    </ul>
+
+    <h3>Как поставить на главный экран</h3>
+    <p class="warn">Честно: для <b>локального файла</b> Chrome на Android обычно <b>не показывает</b> пункт «Добавить на главный экран» — эта возможность работает для сайтов (https://), а не для файлов на диске.</p>
+    <ul>
+      <li><b>Способ 1 (самый простой):</b> откройте файл в Chrome и нажмите долго на иконку Chrome на рабочем столе телефона → «Добавить на главный экран». Ярлык откроет Chrome, а файл вы откроете из «Файлов» в папке с ним.</li>
+      <li><b>Способ 2:</b> откройте файл в Chrome → меню «⋮» → «Закладки» / «Добавить в закладки» — потом откройте закладку из списка закладок Chrome на главном экране.</li>
+      <li><b>iPhone:</b> в Safari откройте файл → кнопка «Поделиться» ⬆️ → «На экран Домой» (для файлов может быть недоступно — тогда также используйте закладку).</li>
+    </ul>
+
+    <h3>Где хранятся данные</h3>
+    <p class="warn">Данные хранятся только в этом браузере на этом устройстве. Они никуда не отправляются. Очистка данных браузера удалит их навсегда.</p>
+    <p>Приложение само выбирает хранилище: сначала <b>localStorage</b>, если он заблокирован — <b>IndexedDB</b>, если и он недоступен — только память. Текущее состояние показывает индикатор в шапке:</p>
+    <ul>
+      <li><b>зелёный «Хранилище: надёжное»</b> — данные пишутся в localStorage и переживают перезапуск;</li>
+      <li><b>жёлтый «Хранилище: только в браузере»</b> — localStorage недоступен, работает IndexedDB;</li>
+      <li><b>красный «Хранилище: не сохраняется»</b> — запрещены оба, данные исчезнут при закрытии. Тогда сразу жмите <b>«Сохранить копию»</b> в шапке.</li>
+    </ul>
+    <p>Регулярно жмите <b>«Сохранить копию»</b> и храните файл (например, в облаке). <b>«Загрузить копию»</b> восстановит данные из файла.</p>
+
+    <h3>Перенос данных из онлайн-версии</h3>
+    <ul>
+      <li>В онлайн-версии <b>cars.spru.run</b> нажмите <b>«Экспорт JSON»</b> — скачается cars.json.</li>
+      <li>Здесь нажмите <b>«Импорт JSON»</b> и выберите cars.json — машины и записи появятся здесь. Дубликаты не создаются: импорт ничего не перезаписывает бездублирующим образом.</li>
+      <li>Обратно: <b>«Экспорт JSON»</b> здесь → этот файл можно использовать как резервную копию (в онлайн-версии импорта нет).</li>
+    </ul>
+
+    <h3>Голосовой ввод</h3>
+    <p>Кнопка «Записать голосом» работает в Chrome и в отдельном окне приложения на главном экране. Внутри Telegram (WebView) распознавание речи обычно недоступно — тогда кнопка скрывается и заполняйте поля текстом.</p>
+    <p>Примеры фраз: «пробег 120000», «масло 5w30», «цена 5000 рублей», «заменил салонный фильтр, расход 9.5».</p>
+  </details>
+
+  <!-- Машины -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Машины</h2>
+      <span class="count-badge" id="carsBadge">0</span>
+    </div>
+    <div class="cars-grid" id="carsGrid"></div>
+
+    <form id="carForm" class="entry-form" style="margin-top:14px" autocomplete="off">
+      <div class="grid-2">
+        <label class="field"><span>Марка</span><input type="text" id="cBrand" placeholder="Kia"></label>
+        <label class="field"><span>Модель</span><input type="text" id="cModel" placeholder="Sorento"></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>Год</span><input type="text" inputmode="numeric" id="cYear" placeholder="2019"></label>
+        <label class="field"><span>Текущий пробег, км</span><input type="text" inputmode="numeric" id="cMileage" placeholder="130000"></label>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="primary-btn" id="carSubmit">Сохранить машину</button>
+        <button type="button" class="primary-btn secondary" id="carCancel" hidden>Отменить правку</button>
+      </div>
+      <p class="msg" id="carMsg"></p>
+    </form>
+  </section>
+
+  <!-- Сводка -->
+  <section class="panel" id="summaryPanel" aria-live="polite">
+    <div class="panel-head">
+      <h2>Сводка по выбранной машине</h2>
+      <span class="count-badge" id="summaryBadge">—</span>
+    </div>
+    <div class="totals" id="summaryTotals"></div>
+    <ul class="kv-list" id="summaryKv"></ul>
+  </section>
+
+  <!-- Статусы ТО -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Пора менять</h2>
+      <button type="button" class="link-btn" id="toggleIntervals">Изменить интервалы</button>
+    </div>
+    <ul class="alerts" id="alertsList"></ul>
+    <div id="intervalsBox" hidden style="margin-top:14px">
+      <table class="iv-table">
+        <thead><tr><th>Работа</th><th>км</th><th>дней</th><th>порог «скоро», %</th><th>вкл.</th></tr></thead>
+        <tbody id="intervalsBody"></tbody>
+      </table>
+      <div class="btn-row" style="margin-top:10px">
+        <button type="button" class="primary-btn" id="saveIntervals">Сохранить интервалы</button>
+      </div>
+      <p class="msg" id="intervalsMsg"></p>
+    </div>
+  </section>
+
+  <!-- Фильтры -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Фильтры записей</h2>
+      <button type="button" class="link-btn" id="resetFilters">Сбросить</button>
+    </div>
+    <div class="filters">
+      <label class="field"><span>С</span><input type="date" id="fFrom"></label>
+      <label class="field"><span>По</span><input type="date" id="fTo"></label>
+      <label class="field"><span>Тип обслуживания</span><select id="fType"><option value="">все</option></select></label>
+    </div>
+    <p class="hintbox" id="periodHint"></p>
+  </section>
+
+  <!-- Форма записи -->
+  <section class="panel">
+    <div class="panel-head">
+      <h2 id="formTitle">Новая запись ТО</h2>
+      <button type="button" class="voice-btn" id="voiceBtn" hidden><span class="mic" aria-hidden="true"></span> Записать голосом</button>
+    </div>
+    <p class="hint" id="voiceHint" hidden>Голосовой ввод недоступен в этом браузере. Заполните поля текстом.</p>
+
+    <form id="entryForm" class="entry-form" autocomplete="off">
+      <div class="grid-2">
+        <label class="field"><span>Дата</span><input type="date" name="date" id="fDate" required></label>
+        <label class="field"><span>Пробег, км</span><input type="text" inputmode="numeric" name="mileage" id="fMileage" placeholder="110000"></label>
+      </div>
+      <label class="field"><span>Тип обслуживания</span><select name="service_type" id="fTypeIn"></select></label>
+
+      <fieldset>
+        <legend>Двигатель</legend>
+        <div class="grid-3">
+          <label class="field"><span>Объём, см³</span><input type="text" inputmode="numeric" id="fEngineCc" placeholder="2000"></label>
+          <label class="field"><span>Топливо</span><select id="fEngineFuel">
+            <option value="">—</option><option value="бензин">бензин</option><option value="дизель">дизель</option>
+            <option value="гибрид">гибрид</option><option value="газ">газ</option></select></label>
+          <label class="field"><span>Мощность, л.с.</span><input type="text" inputmode="numeric" id="fEngineHp" placeholder="150"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Масло в двигателе</legend>
+        <div class="grid-3">
+          <label class="field"><span>Бренд</span><input type="text" id="fOilBrand" placeholder="Mobil"></label>
+          <label class="field"><span>Вязкость</span><input type="text" id="fOilVisc" placeholder="5W30"></label>
+          <label class="field"><span>Объём, л</span><input type="text" inputmode="decimal" id="fOilVol" placeholder="5.0"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Масло в коробке</legend>
+        <div class="grid-3">
+          <label class="field"><span>Тип коробки</span><select id="fGearbox">
+            <option value="">—</option><option value="АКПП">АКПП</option><option value="вариатор">вариатор</option>
+            <option value="механика">механика</option><option value="робот">робот</option></select></label>
+          <label class="field"><span>Бренд</span><input type="text" id="fGearBrand" placeholder=""></label>
+          <label class="field"><span>Объём, л</span><input type="text" inputmode="decimal" id="fGearVol" placeholder=""></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Фильтры</legend>
+        <div class="grid-3">
+          <label class="field"><span>Воздушный</span><select id="fFilterAir"><option value="not_changed">не менялся</option><option value="changed">заменён</option></select></label>
+          <label class="field"><span>Топливный</span><select id="fFilterFuel"><option value="not_changed">не менялся</option><option value="changed">заменён</option></select></label>
+          <label class="field"><span>Салонный</span><select id="fFilterCabin"><option value="not_changed">не менялся</option><option value="changed">заменён</option></select></label>
+        </div>
+        <div class="grid-3" style="margin-top:10px">
+          <label class="field"><span>Артикул воздушного</span><input type="text" id="fArtAir"></label>
+          <label class="field"><span>Артикул топливного</span><input type="text" id="fArtFuel"></label>
+          <label class="field"><span>Артикул салонного</span><input type="text" id="fArtCabin"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Колодки, свечи</legend>
+        <div class="grid-3">
+          <label class="field"><span>Колодки передние</span><input type="text" inputmode="numeric" id="fPadsFront"></label>
+          <label class="field"><span>Колодки задние</span><input type="text" inputmode="numeric" id="fPadsRear"></label>
+          <label class="field"><span>Свечи, шт</span><input type="text" inputmode="numeric" id="fPlugs"></label>
+        </div>
+      </fieldset>
+
+      <div class="grid-3">
+        <label class="field"><span>Цена</span><input type="text" inputmode="decimal" id="fPrice" placeholder="5000"></label>
+        <label class="field"><span>Валюта</span><select id="fCurrency"><option value="RUB">RUB ₽</option><option value="USD">USD $</option></select></label>
+        <label class="field"><span>Расход, л/100 км</span><input type="text" inputmode="decimal" id="fConsumption" placeholder="9.5"></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>Сервис / мастер</span><input type="text" id="fService" placeholder="СТО «Мастер»"></label>
+        <label class="field"><span>Заметки</span><input type="text" id="fRemarks" placeholder=""></label>
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="primary-btn" id="submitBtn">Сохранить запись</button>
+        <button type="button" class="primary-btn secondary" id="cancelEdit" hidden>Отменить правку</button>
+      </div>
+      <p class="msg" id="formMsg"></p>
+    </form>
+  </section>
+
+  <!-- Данные и файлы -->
+  <section class="panel">
+    <div class="panel-head"><h2>Данные и файлы</h2></div>
+    <div class="btn-row">
+      <button type="button" class="primary-btn secondary" id="exportJsonBtn">Экспорт JSON</button>
+      <button type="button" class="primary-btn secondary" id="backupBtn">Сохранить копию (файл)</button>
+      <label class="primary-btn secondary file-btn">Импорт JSON<input type="file" id="importJson" accept="application/json,.json"></label>
+      <label class="primary-btn secondary file-btn">Загрузить копию<input type="file" id="importBackup" accept="application/json,.json"></label>
+    </div>
+    <p class="msg" id="dataMsg"></p>
+  </section>
+
+  <!-- Таблица -->
+  <section class="panel">
+    <div class="panel-head"><h2>Записи ТО</h2><span class="count-badge" id="rowsBadge">0</span></div>
+    <div class="table-scroll">
+      <table class="entries">
+        <thead><tr>
+          <th class="c-date">Дата</th><th class="c-mileage">Пробег</th><th class="c-type">Тип</th>
+          <th class="c-price">Цена</th><th class="c-cons">Расход</th><th class="c-note">Заметки</th><th class="c-actions">Действия</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="msg" id="listMsg"></p>
+  </section>
+
+</main>
+
+<footer class="foot">Офлайн-копия · данные только в этом браузере · храните резервную копию</footer>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+
+/* ------------------------------------------------------------ константы */
+const STORAGE_KEY = 'cars_offline_v1';
+const DB_NAME = 'cars_offline';
+const DB_STORE = 'data';
+const BACKEND_KEY = 'cars_offline_backend';
+
+const SERVICE_TYPES = [
+  'замена масла в двигателе', 'масло в АКПП/вариаторе', 'воздушный фильтр', 'топливный фильтр',
+  'салонный фильтр', 'свечи', 'ремень ГРМ/цепь', 'тормозные колодки', 'тормозные диски',
+  'жидкость ГУР', 'антифриз', 'тормозная жидкость', 'ТО-2', 'осмотр', 'ремонт', 'другое'
+];
+const TYPE_ALIASES = {
+  'масло двигателя': 'замена масла в двигателе', 'замена масла': 'замена масла в двигателе',
+  'масло': 'замена масла в двигателе', 'моторное масло': 'замена масла в двигателе',
+  'oil': 'замена масла в двигателе', 'акпп': 'масло в АКПП/вариаторе',
+  'вариатор': 'масло в АКПП/вариаторе', 'масло в акпп': 'масло в АКПП/вариаторе',
+  'масло в коробке': 'масло в АКПП/вариаторе',
+  'воздушный': 'воздушный фильтр', 'топливный': 'топливный фильтр', 'салонный': 'салонный фильтр',
+  'свечи/свечи накаливания': 'свечи', 'свечи накаливания': 'свечи',
+  'колодки': 'тормозные колодки', 'диски': 'тормозные диски', 'гур': 'жидкость ГУР',
+  'то-2': 'ТО-2', 'то2': 'ТО-2', 'то 2': 'ТО-2', 'осмотр/то-2': 'ТО-2', 'осмотр': 'осмотр',
+  'прочее': 'другое', 'ремонт': 'ремонт'
+};
+const FUEL_TYPES = ['бензин', 'дизель', 'гибрид', 'газ'];
+const GEARBOX_TYPES = ['АКПП', 'вариатор', 'механика', 'робот'];
+const CURRENCIES = ['RUB', 'USD'];
+const DEFAULT_INTERVALS = [
+  { key: 'oil_engine', name: 'Масло в двигателе', km_interval: 10000, days_interval: 365, warn_ratio: 0.8, enabled: true, sort_order: 1 },
+  { key: 'filter_cabin', name: 'Салонный фильтр', km_interval: 15000, days_interval: 365, warn_ratio: 0.8, enabled: true, sort_order: 2 },
+  { key: 'filter_air', name: 'Воздушный фильтр', km_interval: 20000, days_interval: null, warn_ratio: 0.8, enabled: true, sort_order: 3 },
+  { key: 'filter_fuel', name: 'Топливный фильтр', km_interval: 20000, days_interval: null, warn_ratio: 0.8, enabled: true, sort_order: 4 },
+  { key: 'oil_gearbox', name: 'Масло в АКПП/вариаторе', km_interval: 60000, days_interval: null, warn_ratio: 0.9, enabled: true, sort_order: 5 }
+];
+
+/* ------------------------------------------------------------ состояние */
+let cars = [];
+let entries = [];
+let intervals = DEFAULT_INTERVALS.map((i) => Object.assign({}, i));
+let currentCarId = null;
+let editingEntryId = null;
+let editingCarId = null;
+
+/* ------------------------------------------------------------ helpers */
+function todayISO() {
+  const d = new Date();
+  const off = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - off).toISOString().slice(0, 10);
+}
+function yearAgoISO() {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 1);
+  const off = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - off).toISOString().slice(0, 10);
+}
+function num(v) {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim().replace(/\s/g, '').replace(',', '.');
+  if (!s) return null;
+  const n = Number(s);
+  return isFinite(n) ? n : null;
+}
+function intOrNull(v) {
+  const n = num(v);
+  if (n === null) return null;
+  return Math.round(n);
+}
+function fmtNum(n, dec) {
+  const d = dec === undefined ? 2 : dec;
+  return (Number(n) || 0).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function fmtMoney(n, cur) {
+  return (cur === 'USD' ? '$' : '') + fmtNum(n) + (cur === 'USD' ? '' : ' ₽');
+}
+function fmtKm(n) { return (Number(n) || 0).toLocaleString('ru-RU') + ' км'; }
+function setMsg(el, text, cls) {
+  el.textContent = text || '';
+  el.className = 'msg' + (cls ? ' ' + cls : '');
+}
+function esc(s) { return String(s === null || s === undefined ? '' : s); }
+function normType(v) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) return 'другое';
+  if (SERVICE_TYPES.indexOf(s) >= 0) return s;
+  if (TYPE_ALIASES[s]) return TYPE_ALIASES[s];
+  return s;
+}
+function normCurrency(v) {
+  const s = String(v || '').trim().toUpperCase();
+  if (s === 'RUR' || s === 'РУБ' || s === '₽') return 'RUB';
+  if (s === '$' || s === 'ДОЛЛ') return 'USD';
+  return CURRENCIES.indexOf(s) >= 0 ? s : 'RUB';
+}
+function normYesNo(v) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) return 'not_changed';
+  if (['changed', 'replaced', 'yes', 'true', 'заменён', 'заменен', 'заменили', 'да', '1'].indexOf(s) >= 0) return 'changed';
+  return 'not_changed';
+}
+function carTitle(c) {
+  if (!c) return '';
+  return (c.brand + ' ' + c.model).trim();
+}
+function carById(id) { return cars.find((c) => c.id === Number(id)) || null; }
+function nextId(list) {
+  let m = 0;
+  list.forEach((x) => { if (Number(x.id) > m) m = Number(x.id); });
+  return m + 1;
+}
+function validDate(v) {
+  const s = String(v || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+function daysBetween(a, b) {
+  const da = new Date(a + 'T00:00:00');
+  const db = new Date(b + 'T00:00:00');
+  if (isNaN(da.getTime()) || isNaN(db.getTime())) return null;
+  return Math.round((db - da) / 86400000);
+}
+
+/* ------------------------------------------------------------ нормализация */
+function normalizeCar(c) {
+  if (!c || typeof c !== 'object') return null;
+  const brand = String(c.brand || '').trim();
+  const model = String(c.model || '').trim();
+  if (!brand && !model) return null;
+  return {
+    id: Number(c.id) || nextId(cars),
+    brand: brand,
+    model: model,
+    year: intOrNull(c.year),
+    mileage: intOrNull(c.mileage),
+    vin: String(c.vin || ''),
+    notes: String(c.notes || ''),
+    created_at: c.created_at ? String(c.created_at) : new Date().toISOString()
+  };
+}
+function normalizeEntry(e) {
+  if (!e || typeof e !== 'object') return null;
+  let date = String(e.date || '').trim().replace(/\//g, '-').replace(/\./g, '-');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = todayISO();
+  return {
+    id: Number(e.id) || nextId(entries),
+    car_id: Number(e.car_id) || 0,
+    date: date,
+    mileage: intOrNull(e.mileage),
+    service_type: normType(e.service_type || e.type),
+    engine_cc: intOrNull(e.engine_cc),
+    engine_fuel: FUEL_TYPES.indexOf(String(e.engine_fuel || '').toLowerCase()) >= 0 ? String(e.engine_fuel).toLowerCase() : String(e.engine_fuel || ''),
+    engine_hp: intOrNull(e.engine_hp),
+    oil_engine_brand: String(e.oil_engine_brand || ''),
+    oil_engine_viscosity: String(e.oil_engine_viscosity || ''),
+    oil_engine_volume: num(e.oil_engine_volume),
+    gearbox_type: GEARBOX_TYPES.indexOf(e.gearbox_type) >= 0 ? e.gearbox_type : String(e.gearbox_type || ''),
+    oil_gearbox_brand: String(e.oil_gearbox_brand || ''),
+    oil_gearbox_volume: num(e.oil_gearbox_volume),
+    filter_air: normYesNo(e.filter_air),
+    filter_fuel: normYesNo(e.filter_fuel),
+    filter_cabin: normYesNo(e.filter_cabin),
+    filter_air_article: String(e.filter_air_article || ''),
+    filter_fuel_article: String(e.filter_fuel_article || ''),
+    filter_cabin_article: String(e.filter_cabin_article || ''),
+    brake_pads_front: intOrNull(e.brake_pads_front),
+    brake_pads_rear: intOrNull(e.brake_pads_rear),
+    spark_plugs: intOrNull(e.spark_plugs),
+    price: num(e.price),
+    currency: normCurrency(e.currency || 'RUB'),
+    consumption: num(e.consumption),
+    service_name: String(e.service_name || ''),
+    remarks: String(e.remarks || ''),
+    created_at: e.created_at ? String(e.created_at) : new Date().toISOString()
+  };
+}
+function normalizeInterval(i) {
+  const def = DEFAULT_INTERVALS.find((d) => d.key === i.key) || {};
+  return {
+    key: String(i.key || def.key || ''),
+    name: String(i.name || def.name || i.key || ''),
+    km_interval: intOrNull(i.km_interval),
+    days_interval: intOrNull(i.days_interval),
+    warn_ratio: num(i.warn_ratio) === null ? (def.warn_ratio || 0.8) : num(i.warn_ratio),
+    enabled: i.enabled === false || i.enabled === 0 || i.enabled === '0' ? false : true,
+    sort_order: intOrNull(i.sort_order) || def.sort_order || 0
+  };
+}
+
+/* ------------------------------------------------------------ storage */
+/* Слой хранения: localStorage -> IndexedDB -> память. Никаких сетевых запросов. */
+const Store = (function () {
+  let backend = 'memory';
+  let status = 'bad';
+  let db = null;
+  let memoryState = null;
+  let lostSession = false;
+
+  function lsUsable() {
+    try {
+      localStorage.setItem('__cars_probe__', '1');
+      localStorage.removeItem('__cars_probe__');
+      return true;
+    } catch (e) { return false; }
+  }
+  function lsRead(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  function lsWrite(key, value) { try { localStorage.setItem(key, value); return true; } catch (e) { return false; } }
+  function lsRemove(key) { try { localStorage.removeItem(key); } catch (e) { /* игнорируем */ } }
+
+  function idbOpen() {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (v) => { if (!settled) { settled = true; resolve(v); } };
+      try {
+        if (!window.indexedDB) { finish(null); return; }
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE, { keyPath: 'id' });
+        };
+        req.onsuccess = () => finish(req.result);
+        req.onerror = () => finish(null);
+        req.onblocked = () => finish(null);
+        setTimeout(() => finish(null), 3000);
+      } catch (e) { finish(null); }
+    });
+  }
+  function idbGet() {
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(DB_STORE, 'readonly');
+        const req = tx.objectStore(DB_STORE).get('main');
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  function idbPut(state) {
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        const os = tx.objectStore(DB_STORE);
+        os.put({ id: 'main', data: state });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+        setTimeout(() => resolve(false), 4000);
+      } catch (e) { resolve(false); }
+    });
+  }
+
+  async function init() {
+    const marker = lsRead(BACKEND_KEY);
+    if (lsUsable()) {
+      if (marker === 'idb') {
+        db = await idbOpen();
+        if (db) { backend = 'idb'; status = 'warn'; return backend; }
+      }
+      if (marker === 'memory') { lostSession = true; lsRemove(BACKEND_KEY); }
+      backend = 'local'; status = 'ok';
+      return backend;
+    }
+    db = await idbOpen();
+    if (db) { backend = 'idb'; status = 'warn'; return backend; }
+    backend = 'memory'; status = 'bad';
+    return backend;
+  }
+
+  function label() {
+    if (status === 'ok') return { text: 'Хранилище: надёжное', cls: 'ok' };
+    if (status === 'warn') return { text: 'Хранилище: только в браузере', cls: 'warn' };
+    return { text: 'Хранилище: не сохраняется', cls: 'bad' };
+  }
+  function mode() { return backend; }
+  function state() { return status; }
+  function lostDataWarning() { return lostSession; }
+  return {
+    init: init, load: load, save: save, label: label, mode: mode, state: state,
+    lostDataWarning: lostDataWarning, lsRead: lsRead, lsWrite: lsWrite, lsRemove: lsRemove, lsUsable: lsUsable
+  };
+
+  /* --- чтение/запись состояния --------------------------------------- */
+  function parseState(raw) {
+    if (!raw) return null;
+    let data;
+    try { data = JSON.parse(raw); } catch (e) { return null; }
+    if (Array.isArray(data)) {
+      return { state: { version: 2, cars: [], entries: data, intervals: null, currentCarId: null }, legacy: true };
+    }
+    if (data && typeof data === 'object' && (Array.isArray(data.entries) || Array.isArray(data.cars))) {
+      return {
+        state: {
+          version: 2,
+          cars: Array.isArray(data.cars) ? data.cars : [],
+          entries: Array.isArray(data.entries) ? data.entries : [],
+          intervals: Array.isArray(data.intervals) ? data.intervals : null,
+          currentCarId: data.currentCarId || null
+        },
+        legacy: data.version !== 2
+      };
+    }
+    return null;
+  }
+  function carKey(c) { return (c.brand + '|' + c.model).trim().toLowerCase(); }
+  function entryKey(e) {
+    return [e.car_id, e.date, e.mileage, e.service_type, e.price, e.currency, e.remarks].join('|');
+  }
+  function mergeInto(target, extra) {
+    let changed = false;
+    const carKeys = new Set(target.cars.map(carKey));
+    const carIds = new Set(target.cars.map((c) => Number(c.id)));
+    extra.cars.forEach((c) => {
+      if (carIds.has(Number(c.id)) || carKeys.has(carKey(c))) return;
+      carIds.add(Number(c.id)); carKeys.add(carKey(c));
+      target.cars.push(c); changed = true;
+    });
+    const eIds = new Set(target.entries.map((e) => Number(e.id)));
+    const eKeys = new Set(target.entries.map(entryKey));
+    extra.entries.forEach((e) => {
+      if (eIds.has(Number(e.id)) || eKeys.has(entryKey(e))) return;
+      eIds.add(Number(e.id)); eKeys.add(entryKey(e));
+      target.entries.push(e); changed = true;
+    });
+    return changed;
+  }
+  async function load() {
+    let state = { version: 2, cars: [], entries: [], intervals: null, currentCarId: null };
+    let legacy = false;
+
+    if (backend === 'local') {
+      const p = parseState(lsRead(STORAGE_KEY));
+      if (p) { state = p.state; legacy = p.legacy; }
+    } else if (backend === 'idb') {
+      const rec = await idbGet();
+      if (rec && rec.data) {
+        const p = parseState(JSON.stringify(rec.data));
+        if (p) { state = p.state; legacy = p.legacy; }
+      }
+      const lp = parseState(lsRead(STORAGE_KEY));
+      if (lp && lp.legacy) {
+        if (mergeInto(state, { cars: lp.state.cars.map(normalizeCar).filter(Boolean), entries: lp.state.entries.map(normalizeEntry).filter(Boolean) })) legacy = true;
+        else legacy = legacy || lp.legacy;
+      }
+    } else {
+      state = memoryState || state;
+    }
+    return { state: state, legacy: legacy };
+  }
+  async function save(state) {
+    const payload = {
+      version: 2,
+      cars: state.cars,
+      entries: state.entries,
+      intervals: state.intervals,
+      currentCarId: state.currentCarId
+    };
+    if (backend === 'local') {
+      const ok = lsWrite(STORAGE_KEY, JSON.stringify(payload));
+      if (ok) { lsRemove(BACKEND_KEY); return true; }
+      db = db || (await idbOpen());
+      if (db) {
+        backend = 'idb'; status = 'warn';
+        if (await idbPut(payload)) {
+          lsWrite(BACKEND_KEY, 'idb');
+          lsRemove(STORAGE_KEY);
+          return true;
+        }
+      }
+      backend = 'memory'; status = 'bad';
+      lsWrite(BACKEND_KEY, 'memory');
+      memoryState = payload;
+      return false;
+    }
+    if (backend === 'idb') {
+      const ok = await idbPut(payload);
+      if (ok) return true;
+      backend = 'memory'; status = 'bad';
+      lsWrite(BACKEND_KEY, 'memory');
+      memoryState = payload;
+      return false;
+    }
+    memoryState = payload;
+    return false;
+  }
+})();
+
+/* ------------------------------------------------------------ работа с данными */
+function currentState() {
+  return { version: 2, cars: cars, entries: entries, intervals: intervals, currentCarId: currentCarId };
+}
+function updateStorageUI() {
+  const info = Store.label();
+  const ind = $('#storeInd');
+  ind.className = 'store-ind ' + info.cls;
+  $('#storeIndText').textContent = info.text;
+  ind.title = {
+    ok: 'Данные сохраняются в localStorage этого браузера и переживают перезапуск.',
+    warn: 'Данные хранятся в IndexedDB этого браузера (localStorage недоступен). Делайте резервные копии.',
+    bad: 'Хранилище недоступно: данные не сохранятся после закрытия, скачивайте копию.'
+  }[info.cls];
+  const banner = $('#storeBanner');
+  if (info.cls === 'bad') {
+    banner.hidden = false;
+    banner.innerHTML = '<b>Хранилище недоступно:</b> данные не сохранятся после закрытия, скачивайте копию. Причина: браузер запретил и localStorage, и IndexedDB для этого файла.';
+  } else {
+    banner.hidden = true;
+    banner.textContent = '';
+  }
+}
+async function saveAll() {
+  const ok = await Store.save(currentState());
+  updateStorageUI();
+  if (!ok) setMsg($('#dataMsg'), 'Хранилище недоступно: данные не сохранятся после закрытия, скачивайте копию.', 'err');
+  return ok;
+}
+function seedCars() {
+  const presets = [['Kia', 'Sorento'], ['Nissan', 'X-Trail']];
+  presets.forEach((p) => {
+    const exists = cars.some((c) => (c.brand + '|' + c.model).toLowerCase() === (p[0] + '|' + p[1]).toLowerCase());
+    if (!exists) {
+      cars.push({
+        id: nextId(cars), brand: p[0], model: p[1], year: null, mileage: null,
+        vin: '', notes: '', created_at: new Date().toISOString()
+      });
+    }
+  });
+}
+async function loadAll() {
+  const res = await Store.load();
+  const st = res.state;
+  cars = (st.cars || []).map(normalizeCar).filter(Boolean);
+  entries = (st.entries || []).map(normalizeEntry).filter(Boolean);
+  intervals = (st.intervals && st.intervals.length ? st.intervals : DEFAULT_INTERVALS).map(normalizeInterval);
+  currentCarId = st.currentCarId ? Number(st.currentCarId) : (cars.length ? cars[0].id : null);
+  if (!carById(currentCarId)) currentCarId = cars.length ? cars[0].id : null;
+  const before = cars.length;
+  seedCars();
+  if (!carById(currentCarId)) currentCarId = cars.length ? cars[0].id : null;
+  if (cars.length !== before) await saveAll();
+  if (Store.lostDataWarning()) {
+    setMsg($('#dataMsg'), 'В прошлый раз браузер запретил сохранение, часть данных могла пропасть. Проверьте данные и сохраните копию.', 'err');
+  }
+  if (res.legacy) {
+    await saveAll();
+    setMsg($('#dataMsg'), 'Данные в старом формате перенесены в новое хранилище без дублей.', 'ok');
+  }
+}
+
+/* ------------------------------------------------------------ выборки */
+function carEntries(carId) {
+  return entries.filter((e) => Number(e.car_id) === Number(carId));
+}
+function sortedEntries(list) {
+  return list.slice().sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return Number(b.id) - Number(a.id);
+  });
+}
+function currentMileage(car) {
+  if (car && car.mileage !== null && car.mileage !== undefined) return Number(car.mileage);
+  const list = carEntries(car ? car.id : currentCarId);
+  const vals = list.map((e) => e.mileage).filter((v) => v !== null && v !== undefined);
+  return vals.length ? Math.max.apply(null, vals) : null;
+}
+function matchesInterval(key, e) {
+  const st = String(e.service_type || '').toLowerCase();
+  if (key === 'oil_engine') return (st.indexOf('масл') >= 0 && st.indexOf('двигател') >= 0) || e.oil_engine_volume !== null;
+  if (key === 'oil_gearbox') return (st.indexOf('акпп') >= 0 || st.indexOf('вариатор') >= 0 || st.indexOf('коробк') >= 0) || e.oil_gearbox_volume !== null;
+  if (key === 'filter_air') return st.indexOf('воздушн') >= 0 || e.filter_air === 'changed';
+  if (key === 'filter_fuel') return st.indexOf('топливн') >= 0 || e.filter_fuel === 'changed';
+  if (key === 'filter_cabin') return st.indexOf('салонн') >= 0 || e.filter_cabin === 'changed';
+  return false;
+}
+function periodBounds() {
+  return { from: $('#fFrom').value || '', to: $('#fTo').value || '' };
+}
+function filteredEntries() {
+  const car = carById(currentCarId);
+  if (!car) return [];
+  const f = filters();
+  return sortedEntries(carEntries(car.id)).filter((e) => {
+    if (f.from && e.date < f.from) return false;
+    if (f.to && e.date > f.to) return false;
+    if (f.type && e.service_type !== f.type) return false;
+    return true;
+  });
+}
+function filters() {
+  return { from: $('#fFrom').value, to: $('#fTo').value, type: $('#fType').value };
+}
+
+/* ------------------------------------------------------------ render */
+function render() {
+  renderCars();
+  renderSummary();
+  renderAlerts();
+  renderTable();
+}
+function renderCars() {
+  const grid = $('#carsGrid');
+  grid.innerHTML = '';
+  $('#carsBadge').textContent = cars.length;
+  if (!cars.length) {
+    const d = document.createElement('div');
+    d.className = 'hintbox';
+    d.textContent = 'Машин пока нет. Добавьте первую формой ниже.';
+    grid.appendChild(d);
+    return;
+  }
+  cars.forEach((c) => {
+    const card = document.createElement('div');
+    card.className = 'car-card' + (Number(c.id) === Number(currentCarId) ? ' active' : '');
+
+    const name = document.createElement('div');
+    name.className = 'car-name';
+    name.textContent = carTitle(c) || '(без названия)';
+    card.appendChild(name);
+
+    const meta = document.createElement('div');
+    meta.className = 'car-meta';
+    const parts = [];
+    if (c.year) parts.push(String(c.year) + ' г.');
+    const cm = currentMileage(c);
+    parts.push(cm === null ? 'пробег не указан' : fmtKm(cm));
+    meta.textContent = parts.join(' · ');
+    card.appendChild(meta);
+
+    const acts = document.createElement('div');
+    acts.className = 'car-actions';
+    const bSel = document.createElement('button');
+    bSel.type = 'button';
+    bSel.className = 'row-btn';
+    bSel.textContent = Number(c.id) === Number(currentCarId) ? 'Выбрана' : 'Выбрать';
+    bSel.addEventListener('click', async () => {
+      currentCarId = c.id;
+      await saveAll();
+      render();
+    });
+    const bEdit = document.createElement('button');
+    bEdit.type = 'button';
+    bEdit.className = 'row-btn';
+    bEdit.textContent = 'Изменить';
+    bEdit.addEventListener('click', () => startCarEdit(c.id));
+    const bDel = document.createElement('button');
+    bDel.type = 'button';
+    bDel.className = 'row-btn del';
+    bDel.textContent = 'Удалить';
+    bDel.addEventListener('click', () => removeCar(c.id));
+    acts.appendChild(bSel); acts.appendChild(bEdit); acts.appendChild(bDel);
+    card.appendChild(acts);
+    grid.appendChild(card);
+  });
+}
+function renderSummary() {
+  const car = carById(currentCarId);
+  const box = $('#summaryTotals');
+  const kv = $('#summaryKv');
+  box.innerHTML = ''; kv.innerHTML = '';
+  if (!car) {
+    box.innerHTML = '<div class="total-card plain"><div class="cur">МАШИНА НЕ ВЫБРАНА</div><div class="val">—</div></div>';
+    $('#summaryBadge').textContent = '—';
+    $('#periodHint').textContent = '';
+    return;
+  }
+  const all = carEntries(car.id);
+  const last = sortedEntries(all)[0] || null;
+  const oils = sortedEntries(all.filter((e) => matchesInterval('oil_engine', e)));
+  const lastOil = oils[0] || null;
+
+  const p = periodBounds();
+  const inPeriod = all.filter((e) => (!p.from || e.date >= p.from) && (!p.to || e.date <= p.to));
+  const totals = {};
+  inPeriod.forEach((e) => {
+    if (e.price === null || e.price === undefined) return;
+    totals[e.currency] = (totals[e.currency] || 0) + Number(e.price);
+  });
+  const cons = inPeriod.map((e) => e.consumption).filter((v) => v !== null && v !== undefined);
+  const avg = cons.length ? cons.reduce((a, b) => a + Number(b), 0) / cons.length : null;
+  const cm = currentMileage(car);
+  const kmSinceOil = (lastOil && cm !== null && lastOil.mileage !== null) ? Number(cm) - Number(lastOil.mileage) : null;
+  const daysSinceOil = lastOil ? daysBetween(lastOil.date, todayISO()) : null;
+
+  const curs = Object.keys(totals);
+  if (!curs.length) {
+    const d = document.createElement('div');
+    d.className = 'total-card plain';
+    d.innerHTML = '<div class="cur">ТО ЗА ПЕРИОД</div><div class="val">—</div>';
+    box.appendChild(d);
+  }
+  curs.forEach((cur) => {
+    const d = document.createElement('div');
+    d.className = 'total-card' + (cur === 'USD' ? ' usd' : '');
+    d.innerHTML = '<div class="cur">' + cur + ' · ТО за период</div><div class="val">' + fmtNum(totals[cur]) + '</div>';
+    box.appendChild(d);
+  });
+  if (avg !== null) {
+    const d = document.createElement('div');
+    d.className = 'total-card plain';
+    d.innerHTML = '<div class="cur">СРЕДНИЙ РАСХОД</div><div class="val">' + fmtNum(avg, 1) + ' л/100</div>';
+    box.appendChild(d);
+  }
+  $('#summaryBadge').textContent = carTitle(car);
+  $('#periodHint').textContent = 'Суммы ТО — за период ' +
+    ((p.from || p.to) ? (p.from || '…') + ' … ' + (p.to || '…') : 'все записи') +
+    ' (задаётся фильтрами). Валюты не смешиваются.';
+
+  function addKV(k, v) {
+    const li = document.createElement('li');
+    const kk = document.createElement('span'); kk.className = 'k'; kk.textContent = k;
+    const vv = document.createElement('span'); vv.className = 'v'; vv.textContent = v;
+    li.appendChild(kk); li.appendChild(vv); kv.appendChild(li);
+  }
+  addKV('Последняя запись ТО', last ? (last.date + ' · ' + (last.mileage !== null ? fmtKm(last.mileage) : 'пробег не указан')) : '—');
+  addKV('Последняя замена масла', lastOil ? (lastOil.date + ' · ' + (lastOil.mileage !== null ? fmtKm(lastOil.mileage) : 'пробег не указан')) : '—');
+  addKV('С последней замены масла', (kmSinceOil !== null ? fmtKm(kmSinceOil) : '—') + ' / ' + (daysSinceOil !== null ? daysSinceOil + ' дн.' : '—'));
+  addKV('Текущий пробег', cm !== null ? fmtKm(cm) : '—');
+  addKV('Всего записей', String(all.length) + ' (в периоде: ' + inPeriod.length + ')');
+}
+function renderAlerts() {
+  const list = $('#alertsList');
+  list.innerHTML = '';
+  const car = carById(currentCarId);
+  if (!car) { list.innerHTML = '<li class="alert-row"><span class="an">Машина не выбрана</span></li>'; return; }
+  const all = carEntries(car.id);
+  const cm = currentMileage(car);
+  const today = todayISO();
+
+  intervals.slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).forEach((iv) => {
+    if (!iv.enabled) return;
+    const rel = all.filter((e) => matchesInterval(iv.key, e)).slice().sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      return Number(a.id) - Number(b.id);
+    });
+    const last = rel.length ? rel[rel.length - 1] : null;
+    let kmSince = null, daysSince = null;
+    if (last) {
+      if (cm !== null && last.mileage !== null && last.mileage !== undefined) kmSince = Number(cm) - Number(last.mileage);
+      if (last.date) daysSince = daysBetween(last.date, today);
+    }
+    const warn = Number(iv.warn_ratio) || 0.8;
+    let status = 'ok', reasons = [];
+    if (iv.km_interval && kmSince !== null) {
+      if (kmSince >= iv.km_interval) { status = 'due'; reasons.push('пробег ' + kmSince + ' км ≥ ' + iv.km_interval + ' км'); }
+      else if (kmSince >= iv.km_interval * warn) { status = 'soon'; reasons.push('пробег ' + kmSince + ' из ' + iv.km_interval + ' км'); }
+    }
+    if (iv.days_interval && daysSince !== null) {
+      if (daysSince >= iv.days_interval) { status = 'due'; reasons.push(daysSince + ' дн. ≥ ' + iv.days_interval + ' дн.'); }
+      else if (daysSince >= iv.days_interval * warn && status !== 'due') { status = 'soon'; reasons.push(daysSince + ' дн. из ' + iv.days_interval + ' дн.'); }
+    }
+    const li = document.createElement('li');
+    li.className = 'alert-row';
+    const left = document.createElement('div');
+    const an = document.createElement('div');
+    an.className = 'an';
+    an.textContent = iv.name;
+    const ad = document.createElement('div');
+    ad.className = 'ad';
+    ad.textContent = reasons.length ? reasons.join('; ') : (last ? ('последняя замена ' + last.date) : 'замен ещё не было');
+    left.appendChild(an); left.appendChild(ad);
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + status;
+    badge.textContent = status === 'due' ? 'пора' : (status === 'soon' ? 'скоро' : 'ок');
+    li.appendChild(left); li.appendChild(badge);
+    list.appendChild(li);
+  });
+  if (!list.children.length) list.innerHTML = '<li class="alert-row"><span class="an">Все интервалы выключены</span></li>';
+}
+function renderTable() {
+  const list = filteredEntries();
+  const tbody = $('#rows');
+  tbody.innerHTML = '';
+  $('#rowsBadge').textContent = list.length;
+  if (!list.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 7;
+    td.className = 'empty';
+    td.textContent = 'Записей нет. Добавьте первую — формой выше или голосом.';
+    tr.appendChild(td); tbody.appendChild(tr);
+    return;
+  }
+  list.forEach((e) => {
+    const tr = document.createElement('tr');
+
+    const tdDate = document.createElement('td');
+    tdDate.className = 'c-date cell-date';
+    const dFull = document.createElement('span'); dFull.className = 'd-full'; dFull.textContent = e.date;
+    const p = e.date.split('-');
+    const dShort = document.createElement('span'); dShort.className = 'd-short';
+    dShort.textContent = p.length === 3 ? p[2] + '.' + p[1] : e.date;
+    tdDate.appendChild(dFull); tdDate.appendChild(dShort);
+    tr.appendChild(tdDate);
+
+    const tdM = document.createElement('td');
+    tdM.className = 'c-mileage';
+    tdM.textContent = e.mileage !== null ? Number(e.mileage).toLocaleString('ru-RU') : '—';
+    tr.appendChild(tdM);
+
+    const tdT = document.createElement('td');
+    tdT.className = 'c-type';
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = e.service_type;
+    tdT.appendChild(tag);
+    tr.appendChild(tdT);
+
+    const tdP = document.createElement('td');
+    tdP.className = 'c-price';
+    if (e.price !== null && e.price !== undefined) {
+      const m = document.createElement('span');
+      m.className = 'money';
+      m.textContent = fmtMoney(e.price, e.currency);
+      tdP.appendChild(m);
+    } else {
+      const m = document.createElement('span');
+      m.className = 'money money2';
+      m.textContent = '—';
+      tdP.appendChild(m);
+    }
+    tr.appendChild(tdP);
+
+    const tdC = document.createElement('td');
+    tdC.className = 'c-cons';
+    tdC.textContent = e.consumption !== null && e.consumption !== undefined ? fmtNum(e.consumption, 1) : '—';
+    tr.appendChild(tdC);
+
+    const tdN = document.createElement('td');
+    tdN.className = 'c-note cell-note';
+    const noteBits = [];
+    if (e.service_name) noteBits.push(e.service_name);
+    if (e.oil_engine_brand || e.oil_engine_viscosity) noteBits.push('масло ' + [e.oil_engine_brand, e.oil_engine_viscosity].filter(Boolean).join(' ') + (e.oil_engine_volume !== null ? ' ' + e.oil_engine_volume + ' л' : ''));
+    if (e.remarks) noteBits.push(e.remarks);
+    tdN.textContent = noteBits.join(' · ');
+    tr.appendChild(tdN);
+
+    const tdA = document.createElement('td');
+    tdA.className = 'c-actions';
+    const acts = document.createElement('div');
+    acts.className = 'row-actions';
+    const bE = document.createElement('button');
+    bE.type = 'button'; bE.className = 'row-btn'; bE.textContent = 'Изменить';
+    bE.addEventListener('click', () => startEdit(e.id));
+    const bD = document.createElement('button');
+    bD.type = 'button'; bD.className = 'row-btn del'; bD.textContent = 'Удалить';
+    bD.addEventListener('click', () => removeEntry(e.id));
+    acts.appendChild(bE); acts.appendChild(bD);
+    tdA.appendChild(acts);
+    tr.appendChild(tdA);
+
+    tbody.appendChild(tr);
+  });
+}
+
+/* ------------------------------------------------------------ машины: CRUD */
+async function submitCar(ev) {
+  ev.preventDefault();
+  const msg = $('#carMsg');
+  const brand = $('#cBrand').value.trim();
+  const model = $('#cModel').value.trim();
+  if (!brand && !model) { setMsg(msg, 'Укажите марку и/или модель.', 'err'); return; }
+  const data = {
+    brand: brand, model: model,
+    year: intOrNull($('#cYear').value),
+    mileage: intOrNull($('#cMileage').value)
+  };
+  if (editingCarId) {
+    const c = carById(editingCarId);
+    if (c) {
+      c.brand = data.brand; c.model = data.model; c.year = data.year; c.mileage = data.mileage;
+      setMsg(msg, 'Машина обновлена.', 'ok');
+    }
+    exitCarEdit();
+  } else {
+    const dup = cars.some((c) => (c.brand + '|' + c.model).toLowerCase() === (data.brand + '|' + data.model).toLowerCase());
+    if (dup) { setMsg(msg, 'Такая машина уже есть в списке.', 'err'); return; }
+    cars.push({
+      id: nextId(cars), brand: data.brand, model: data.model, year: data.year, mileage: data.mileage,
+      vin: '', notes: '', created_at: new Date().toISOString()
+    });
+    currentCarId = cars[cars.length - 1].id;
+    setMsg(msg, 'Машина добавлена.', 'ok');
+    $('#cBrand').value = ''; $('#cModel').value = ''; $('#cYear').value = ''; $('#cMileage').value = '';
+  }
+  await saveAll();
+  render();
+}
+function startCarEdit(id) {
+  const c = carById(id);
+  if (!c) return;
+  editingCarId = id;
+  $('#cBrand').value = c.brand;
+  $('#cModel').value = c.model;
+  $('#cYear').value = c.year !== null && c.year !== undefined ? String(c.year) : '';
+  $('#cMileage').value = c.mileage !== null && c.mileage !== undefined ? String(c.mileage) : '';
+  $('#carSubmit').textContent = 'Сохранить изменения';
+  $('#carCancel').hidden = false;
+  setMsg($('#carMsg'), 'Редактируется: ' + carTitle(c));
+  $('#cBrand').focus();
+}
+function exitCarEdit() {
+  editingCarId = null;
+  $('#carSubmit').textContent = 'Сохранить машину';
+  $('#carCancel').hidden = true;
+  $('#cBrand').value = ''; $('#cModel').value = ''; $('#cYear').value = ''; $('#cMileage').value = '';
+}
+async function removeCar(id) {
+  const c = carById(id);
+  if (!c) return;
+  if (!window.confirm('Удалить машину «' + carTitle(c) + '»? Все её записи ТО тоже удалятся.')) return;
+  cars = cars.filter((x) => Number(x.id) !== Number(id));
+  entries = entries.filter((e) => Number(e.car_id) !== Number(id));
+  if (Number(currentCarId) === Number(id)) currentCarId = cars.length ? cars[0].id : null;
+  if (editingCarId && Number(editingCarId) === Number(id)) exitCarEdit();
+  await saveAll();
+  render();
+  setMsg($('#carMsg'), 'Машина удалена.', 'ok');
+}
+
+/* ------------------------------------------------------------ записи: CRUD */
+function formData() {
+  return {
+    car_id: Number(currentCarId) || 0,
+    date: validDate($('#fDate').value) || todayISO(),
+    mileage: intOrNull($('#fMileage').value),
+    service_type: normType($('#fTypeIn').value),
+    engine_cc: intOrNull($('#fEngineCc').value),
+    engine_fuel: $('#fEngineFuel').value,
+    engine_hp: intOrNull($('#fEngineHp').value),
+    oil_engine_brand: $('#fOilBrand').value.trim(),
+    oil_engine_viscosity: $('#fOilVisc').value.trim(),
+    oil_engine_volume: num($('#fOilVol').value),
+    gearbox_type: $('#fGearbox').value,
+    oil_gearbox_brand: $('#fGearBrand').value.trim(),
+    oil_gearbox_volume: num($('#fGearVol').value),
+    filter_air: $('#fFilterAir').value,
+    filter_fuel: $('#fFilterFuel').value,
+    filter_cabin: $('#fFilterCabin').value,
+    filter_air_article: $('#fArtAir').value.trim(),
+    filter_fuel_article: $('#fArtFuel').value.trim(),
+    filter_cabin_article: $('#fArtCabin').value.trim(),
+    brake_pads_front: intOrNull($('#fPadsFront').value),
+    brake_pads_rear: intOrNull($('#fPadsRear').value),
+    spark_plugs: intOrNull($('#fPlugs').value),
+    price: num($('#fPrice').value),
+    currency: normCurrency($('#fCurrency').value),
+    consumption: num($('#fConsumption').value),
+    service_name: $('#fService').value.trim(),
+    remarks: $('#fRemarks').value.trim()
+  };
+}
+async function submitEntry(ev) {
+  ev.preventDefault();
+  const msg = $('#formMsg');
+  if (!carById(currentCarId)) { setMsg(msg, 'Сначала выберите или добавьте машину.', 'err'); return; }
+  const data = formData();
+  if (editingEntryId) {
+    const e = entries.find((x) => Number(x.id) === Number(editingEntryId));
+    if (e) { Object.assign(e, data); setMsg(msg, 'Запись обновлена.', 'ok'); }
+    exitEdit();
+  } else {
+    data.id = nextId(entries);
+    data.created_at = new Date().toISOString();
+    entries.push(data);
+    setMsg(msg, 'Запись сохранена.', 'ok');
+    clearEntryForm();
+  }
+  await saveAll();
+  render();
+}
+function clearEntryForm() {
+  $('#fMileage').value = '';
+  $('#fEngineCc').value = ''; $('#fEngineHp').value = '';
+  $('#fOilBrand').value = ''; $('#fOilVisc').value = ''; $('#fOilVol').value = '';
+  $('#fGearBrand').value = ''; $('#fGearVol').value = '';
+  $('#fArtAir').value = ''; $('#fArtFuel').value = ''; $('#fArtCabin').value = '';
+  $('#fPadsFront').value = ''; $('#fPadsRear').value = ''; $('#fPlugs').value = '';
+  $('#fPrice').value = ''; $('#fConsumption').value = '';
+  $('#fService').value = ''; $('#fRemarks').value = '';
+  $('#fDate').value = todayISO();
+}
+function startEdit(id) {
+  const e = entries.find((x) => Number(x.id) === Number(id));
+  if (!e) return;
+  editingEntryId = id;
+  currentCarId = e.car_id;
+  $('#fDate').value = e.date;
+  $('#fMileage').value = e.mileage !== null ? String(e.mileage) : '';
+  $('#fTypeIn').value = e.service_type;
+  $('#fEngineCc').value = e.engine_cc !== null ? String(e.engine_cc) : '';
+  $('#fEngineFuel').value = e.engine_fuel || '';
+  $('#fEngineHp').value = e.engine_hp !== null ? String(e.engine_hp) : '';
+  $('#fOilBrand').value = e.oil_engine_brand || '';
+  $('#fOilVisc').value = e.oil_engine_viscosity || '';
+  $('#fOilVol').value = e.oil_engine_volume !== null ? String(e.oil_engine_volume) : '';
+  $('#fGearbox').value = e.gearbox_type || '';
+  $('#fGearBrand').value = e.oil_gearbox_brand || '';
+  $('#fGearVol').value = e.oil_gearbox_volume !== null ? String(e.oil_gearbox_volume) : '';
+  $('#fFilterAir').value = e.filter_air || 'not_changed';
+  $('#fFilterFuel').value = e.filter_fuel || 'not_changed';
+  $('#fFilterCabin').value = e.filter_cabin || 'not_changed';
+  $('#fArtAir').value = e.filter_air_article || '';
+  $('#fArtFuel').value = e.filter_fuel_article || '';
+  $('#fArtCabin').value = e.filter_cabin_article || '';
+  $('#fPadsFront').value = e.brake_pads_front !== null ? String(e.brake_pads_front) : '';
+  $('#fPadsRear').value = e.brake_pads_rear !== null ? String(e.brake_pads_rear) : '';
+  $('#fPlugs').value = e.spark_plugs !== null ? String(e.spark_plugs) : '';
+  $('#fPrice').value = e.price !== null ? String(e.price) : '';
+  $('#fCurrency').value = e.currency || 'RUB';
+  $('#fConsumption').value = e.consumption !== null ? String(e.consumption) : '';
+  $('#fService').value = e.service_name || '';
+  $('#fRemarks').value = e.remarks || '';
+  $('#formTitle').textContent = 'Правка записи ТО';
+  $('#submitBtn').textContent = 'Сохранить изменения';
+  $('#cancelEdit').hidden = false;
+  setMsg(msg, 'Редактируется запись от ' + e.date + '.');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
+}
+function exitEdit() {
+  editingEntryId = null;
+  $('#formTitle').textContent = 'Новая запись ТО';
+  $('#submitBtn').textContent = 'Сохранить запись';
+  $('#cancelEdit').hidden = true;
+}
+async function removeEntry(id) {
+  const e = entries.find((x) => Number(x.id) === Number(id));
+  if (!e) return;
+  if (!window.confirm('Удалить запись от ' + e.date + ' (' + e.service_type + ')?')) return;
+  entries = entries.filter((x) => Number(x.id) !== Number(id));
+  if (editingEntryId && Number(editingEntryId) === Number(id)) exitEdit();
+  await saveAll();
+  render();
+  setMsg($('#listMsg'), 'Запись удалена.', 'ok');
+}
+
+/* ------------------------------------------------------------ интервалы */
+function renderIntervalsEditor() {
+  const body = $('#intervalsBody');
+  body.innerHTML = '';
+  intervals.slice().sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).forEach((iv) => {
+    const tr = document.createElement('tr');
+    const tdN = document.createElement('td');
+    tdN.textContent = iv.name;
+    tr.appendChild(tdN);
+    function inp(val, type) {
+      const td = document.createElement('td');
+      const i = document.createElement('input');
+      i.type = 'text';
+      i.inputMode = 'numeric';
+      i.value = val === null || val === undefined ? '' : String(val);
+      i.dataset.key = iv.key;
+      i.dataset.field = type;
+      td.appendChild(i);
+      return td;
+    }
+    tr.appendChild(inp(iv.km_interval, 'km_interval'));
+    tr.appendChild(inp(iv.days_interval, 'days_interval'));
+    tr.appendChild(inp(Math.round((Number(iv.warn_ratio) || 0.8) * 100), 'warn_pct'));
+    const tdE = document.createElement('td');
+    const c = document.createElement('input');
+    c.type = 'checkbox';
+    c.checked = !!iv.enabled;
+    c.dataset.key = iv.key;
+    c.dataset.field = 'enabled';
+    c.style.width = '22px'; c.style.height = '22px'; c.style.minHeight = '0'; c.style.accentColor = 'var(--accent)';
+    tdE.appendChild(c);
+    tr.appendChild(tdE);
+    body.appendChild(tr);
+  });
+}
+async function saveIntervals() {
+  const rows = $('#intervalsBody').querySelectorAll('input');
+  const byKey = {};
+  rows.forEach((i) => {
+    const key = i.dataset.key;
+    if (!byKey[key]) byKey[key] = {};
+    if (i.dataset.field === 'enabled') byKey[key].enabled = i.checked;
+    else if (i.dataset.field === 'warn_pct') byKey[key].warn_ratio = (num(i.value) === null ? 80 : num(i.value)) / 100;
+    else byKey[key][i.dataset.field] = intOrNull(i.value);
+  });
+  intervals = intervals.map((iv) => {
+    const upd = byKey[iv.key];
+    if (!upd) return iv;
+    const out = Object.assign({}, iv);
+    if (upd.km_interval !== undefined) out.km_interval = upd.km_interval;
+    if (upd.days_interval !== undefined) out.days_interval = upd.days_interval;
+    if (upd.warn_ratio !== undefined) out.warn_ratio = upd.warn_ratio;
+    if (upd.enabled !== undefined) out.enabled = upd.enabled;
+    return out;
+  });
+  await saveAll();
+  render();
+  setMsg($('#intervalsMsg'), 'Интервалы сохранены.', 'ok');
+}
+
+/* ------------------------------------------------------------ голос */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function setupVoice() {
+  const btn = $('#voiceBtn');
+  const hint = $('#voiceHint');
+  if (!SR) { hint.hidden = false; return; }
+  btn.hidden = false;
+  let rec = null, recording = false;
+
+  btn.addEventListener('click', () => {
+    if (recording) { if (rec) rec.stop(); return; }
+    try { rec = new SR(); } catch (e) { hint.hidden = false; return; }
+    rec.lang = 'ru-RU';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+
+    rec.onstart = () => {
+      recording = true;
+      btn.classList.add('recording');
+      btn.textContent = 'Идёт запись… нажмите для остановки';
+      setMsg($('#formMsg'), 'Говорите, например: «пробег 120000, масло 5w30».');
+    };
+    rec.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        if (res.isFinal) finalText += res[0].transcript + ' ';
+        else interim += res[0].transcript;
+      }
+      applySpoken(finalText + interim);
+    };
+    rec.onerror = (event) => {
+      const map = {
+        'not-allowed': 'Доступ к микрофону запрещён. Разрешите его в настройках браузера.',
+        'service-not-allowed': 'Браузер не разрешает распознавание речи.',
+        'no-speech': 'Речь не распознана. Попробуйте ещё раз.',
+        'network': 'Сервис распознавания недоступен.',
+        'audio-capture': 'Микрофон не найден.'
+      };
+      setMsg($('#formMsg'), map[event.error] || ('Ошибка распознавания: ' + event.error), 'err');
+    };
+    rec.onend = () => {
+      recording = false;
+      btn.classList.remove('recording');
+      btn.innerHTML = '<span class="mic" aria-hidden="true"></span> Записать голосом';
+      if (finalText.trim()) setMsg($('#formMsg'), 'Распознано. Проверьте поля и сохраните.', 'ok');
+    };
+    try { rec.start(); } catch (e) { setMsg($('#formMsg'), 'Не удалось запустить распознавание: ' + e.message, 'err'); }
+  });
+}
+function applySpoken(text) {
+  const t = String(text || '').toLowerCase().replace(/ё/g, 'е');
+  const found = [];
+  /* пробег */
+  let m = t.match(/пробег\D{0,12}(\d[\d\s]{2,})/);
+  if (m) {
+    const v = intOrNull(m[1]);
+    if (v !== null) { $('#fMileage').value = v; found.push('пробег ' + v); }
+  }
+  /* вязкость масла: 5w30, 5w-30 */
+  m = t.match(/(\d+\s*w\s*-?\s*\d+)/);
+  if (m) {
+    const v = m[1].replace(/\s/g, '').toUpperCase();
+    $('#fOilVisc').value = v; found.push('вязкость ' + v);
+  }
+  /* объём масла: 5 литров / 5 л */
+  m = t.match(/(\d+(?:[.,]\d+)?)\s*л[а-яё]*(?![а-яёa-z])/);
+  if (m) {
+    const v = num(m[1]);
+    if (v !== null) { $('#fOilVol').value = v; found.push('объём масла ' + v + ' л'); }
+  }
+  /* бренд масла */
+  m = t.match(/масл[ао]?\s+([а-яa-z][а-яa-z\-]{2,})/);
+  if (m && !/^\d/.test(m[1])) {
+    const w = m[1];
+    if (!/^(л|литр|w5|5w)/i.test(w)) { $('#fOilBrand').value = w; found.push('бренд ' + w); }
+  }
+  /* цена */
+  m = t.match(/(?:цена|стоимост\w*|за\s*\w+\s*)\D{0,12}(\d[\d\s]*)/);
+  let priceVal = null, priceCur = null;
+  if (m) priceVal = num(m[1]);
+  if (priceVal === null) {
+    m = t.match(/(\d[\d\s]*)\s*(руб\w*|р\.|₽|доллар\w*|долл\w*|бакс\w*|\$|usd|rub)/);
+    if (m) {
+      priceVal = num(m[1]);
+      const unit = (m[2] || '').toLowerCase();
+      if (/руб|р\.|₽|rub/.test(unit)) priceCur = 'RUB';
+      else if (/долл|бакс|\$|usd/.test(unit)) priceCur = 'USD';
+    }
+  } else {
+    if (/доллар|долл|бакс|\$|usd/.test(t)) priceCur = 'USD';
+    else if (/руб|р\.|₽|rub/.test(t)) priceCur = 'RUB';
+  }
+  if (priceVal !== null) {
+    $('#fPrice').value = priceVal;
+    if (priceCur) $('#fCurrency').value = priceCur;
+    found.push('цена ' + priceVal);
+  }
+  /* расход */
+  m = t.match(/расход\w*\D{0,8}(\d+(?:[.,]\d+)?)/);
+  if (m) {
+    const v = num(m[1]);
+    if (v !== null) { $('#fConsumption').value = v; found.push('расход ' + v); }
+  }
+  /* свечи */
+  m = t.match(/свеч\w*\D{0,6}(\d+)/);
+  if (m) { $('#fPlugs').value = m[1]; found.push('свечи ' + m[1]); }
+  /* колодки */
+  m = t.match(/колодк\w*\D{0,6}(\d+)/);
+  if (m) { $('#fPadsFront').value = m[1]; $('#fPadsRear').value = m[1]; found.push('колодки ' + m[1]); }
+  /* фильтры */
+  if (/воздушн\w*/.test(t)) { $('#fFilterAir').value = 'changed'; found.push('воздушный фильтр — заменён'); }
+  if (/топливн\w*/.test(t)) { $('#fFilterFuel').value = 'changed'; found.push('топливный фильтр — заменён'); }
+  if (/салонн\w*/.test(t)) { $('#fFilterCabin').value = 'changed'; found.push('салонный фильтр — заменён'); }
+  /* тип обслуживания */
+  const type = detectType(t);
+  if (type) { $('#fTypeIn').value = type; found.push('тип: ' + type); }
+  /* дата: сегодня / вчера */
+  if (/сегодня/.test(t)) { $('#fDate').value = todayISO(); }
+  if (/вчера/.test(t)) {
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    const off = d.getTimezoneOffset() * 60000;
+    $('#fDate').value = new Date(d.getTime() - off).toISOString().slice(0, 10);
+  }
+  /* сервис */
+  m = t.match(/(?:в|на)\s+(?:сервис\w*|сто\s*|автосервис\w*)\s+([^,.;]{2,30})/);
+  if (m) { $('#fService').value = m[1].trim(); }
+  $('#fRemarks').value = String(text).trim();
+  if (found.length) setMsg($('#formMsg'), 'Распознано: ' + found.join(', ') + '.', 'ok');
+}
+function detectType(t) {
+  if (/то\s*-?\s*2/.test(t)) return 'ТО-2';
+  if (/акпп|вариатор|коробк/.test(t)) return 'масло в АКПП/вариаторе';
+  if (/воздушн/.test(t)) return 'воздушный фильтр';
+  if (/топливн/.test(t)) return 'топливный фильтр';
+  if (/салонн/.test(t)) return 'салонный фильтр';
+  if (/свеч/.test(t)) return 'свечи';
+  if (/грм|цепь/.test(t)) return 'ремень ГРМ/цепь';
+  if (/колодк/.test(t)) return 'тормозные колодки';
+  if (/диск/.test(t)) return 'тормозные диски';
+  if (/гур/.test(t)) return 'жидкость ГУР';
+  if (/антифриз/.test(t)) return 'антифриз';
+  if (/тормозн\w*\s+жидкост/.test(t)) return 'тормозная жидкость';
+  if (/осмотр/.test(t)) return 'осмотр';
+  if (/ремонт/.test(t)) return 'ремонт';
+  if (/масл/.test(t)) return 'замена масла в двигателе';
+  return '';
+}
+
+/* ------------------------------------------------------------ экспорт / импорт */
+function triggerDownload(content, name, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+function csvEscape(v) {
+  const s = v === null || v === undefined ? '' : String(v);
+  if (/[";\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function dec(v) {
+  if (v === null || v === undefined || v === '') return '';
+  return (Number(v) || 0).toFixed(2).replace('.', ',');
+}
+const CSV_HEADER = [
+  'id', 'car_id', 'car', 'date', 'mileage', 'service_type', 'engine_cc', 'engine_fuel', 'engine_hp',
+  'oil_engine_brand', 'oil_engine_viscosity', 'oil_engine_volume', 'gearbox_type',
+  'oil_gearbox_brand', 'oil_gearbox_volume', 'filter_air', 'filter_fuel', 'filter_cabin',
+  'filter_air_article', 'filter_fuel_article', 'filter_cabin_article',
+  'brake_pads_front', 'brake_pads_rear', 'spark_plugs', 'price', 'currency', 'consumption',
+  'service_name', 'remarks', 'created_at'
+];
+function buildCSV() {
+  const rows = sortedEntries(entries);
+  const lines = [CSV_HEADER.join(';')];
+  rows.forEach((e) => {
+    const car = carById(e.car_id);
+    lines.push([
+      csvEscape(e.id), csvEscape(e.car_id), csvEscape(car ? carTitle(car) : ''),
+      csvEscape(e.date), csvEscape(e.mileage === null ? '' : e.mileage),
+      csvEscape(e.service_type), csvEscape(e.engine_cc === null ? '' : e.engine_cc),
+      csvEscape(e.engine_fuel), csvEscape(e.engine_hp === null ? '' : e.engine_hp),
+      csvEscape(e.oil_engine_brand), csvEscape(e.oil_engine_viscosity), csvEscape(dec(e.oil_engine_volume)),
+      csvEscape(e.gearbox_type), csvEscape(e.oil_gearbox_brand), csvEscape(dec(e.oil_gearbox_volume)),
+      csvEscape(e.filter_air), csvEscape(e.filter_fuel), csvEscape(e.filter_cabin),
+      csvEscape(e.filter_air_article), csvEscape(e.filter_fuel_article), csvEscape(e.filter_cabin_article),
+      csvEscape(e.brake_pads_front === null ? '' : e.brake_pads_front),
+      csvEscape(e.brake_pads_rear === null ? '' : e.brake_pads_rear),
+      csvEscape(e.spark_plugs === null ? '' : e.spark_plugs),
+      csvEscape(dec(e.price)), csvEscape(e.currency), csvEscape(dec(e.consumption)),
+      csvEscape(e.service_name), csvEscape(e.remarks), csvEscape(e.created_at)
+    ].join(';'));
+  });
+  return '﻿' + lines.join('\r\n') + '\r\n';
+}
+function buildJSON() {
+  const now = new Date().toISOString();
+  return JSON.stringify({
+    exported_at: now,
+    count: entries.length,
+    cars: cars,
+    entries: sortedEntries(entries),
+    intervals: intervals
+  }, null, 2);
+}
+function setupExport() {
+  $('#exportCsvBtn').addEventListener('click', () => {
+    try {
+      triggerDownload(buildCSV(), 'cars.csv', 'text/csv;charset=utf-8');
+      setMsg($('#listMsg'), 'Файл cars.csv скачан.', 'ok');
+    } catch (e) { setMsg($('#listMsg'), 'Не удалось выполнить экспорт: ' + e.message, 'err'); }
+  });
+  $('#exportJsonBtn').addEventListener('click', () => {
+    try {
+      triggerDownload(buildJSON(), 'cars.json', 'application/json;charset=utf-8');
+      setMsg($('#dataMsg'), 'Файл cars.json скачан — его можно импортировать в онлайн-версию или хранить как копию.', 'ok');
+    } catch (e) { setMsg($('#dataMsg'), 'Не удалось выполнить экспорт: ' + e.message, 'err'); }
+  });
+  const doBackup = () => {
+    try {
+      triggerDownload(buildJSON(), 'cars-backup-' + todayISO() + '.json', 'application/json;charset=utf-8');
+      setMsg($('#dataMsg'), 'Резервная копия скачена.', 'ok');
+    } catch (e) { setMsg($('#dataMsg'), 'Не удалось скачать копию: ' + e.message, 'err'); }
+  };
+  $('#backupBtn').addEventListener('click', doBackup);
+  const top = $('#backupBtnTop');
+  if (top) top.addEventListener('click', doBackup);
+}
+async function importFile(file, mode) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    let data;
+    try { data = JSON.parse(String(reader.result)); }
+    catch (e) { setMsg($('#dataMsg'), 'Файл не является корректным JSON.', 'err'); return; }
+    if (!data || typeof data !== 'object') { setMsg($('#dataMsg'), 'Неожиданный формат файла.', 'err'); return; }
+
+    const incCars = Array.isArray(data.cars) ? data.cars.map(normalizeCar).filter(Boolean) : [];
+    const incEntries = Array.isArray(data.entries) ? data.entries.map(normalizeEntry).filter(Boolean) : [];
+    if (!incCars.length && !incEntries.length) { setMsg($('#dataMsg'), 'В файле нет машин и записей.', 'err'); return; }
+
+    if (mode === 'replace') {
+      cars = incCars;
+      entries = incEntries;
+      if (Array.isArray(data.intervals) && data.intervals.length) intervals = data.intervals.map(normalizeInterval);
+      if (!carById(currentCarId)) currentCarId = cars.length ? cars[0].id : null;
+      await saveAll();
+      render();
+      setMsg($('#dataMsg'), 'Копия загружена: машин ' + cars.length + ', записей ' + entries.length + '.', 'ok');
+      return;
+    }
+
+    /* merge без дублей */
+    const carMap = {};
+    let addedCars = 0;
+    incCars.forEach((ic) => {
+      const byId = cars.find((c) => Number(c.id) === Number(ic.id));
+      const byName = cars.find((c) => (c.brand + '|' + c.model).toLowerCase() === (ic.brand + '|' + ic.model).toLowerCase());
+      if (byId || byName) { carMap[ic.id] = (byId || byName).id; return; }
+      const nc = Object.assign({}, ic, { id: nextId(cars) });
+      cars.push(nc);
+      carMap[ic.id] = nc.id;
+      addedCars++;
+    });
+    const sig = (e) => [e.car_id, e.date, e.mileage, e.service_type, e.price, e.currency, e.remarks].join('|');
+    const ids = new Set(entries.map((e) => Number(e.id)));
+    const sigs = new Set(entries.map(sig));
+    let added = 0, skipped = 0;
+    incEntries.forEach((ie) => {
+      const mapped = Object.assign({}, ie);
+      if (carMap[ie.car_id]) mapped.car_id = carMap[ie.car_id];
+      if (!carById(mapped.car_id)) { skipped++; return; }
+      if (ids.has(Number(ie.id)) || sigs.has(sig(mapped))) { skipped++; return; }
+      const ne = Object.assign({}, mapped, { id: nextId(entries) });
+      ids.add(ne.id); sigs.add(sig(ne));
+      entries.push(ne);
+      added++;
+    });
+    if (Array.isArray(data.intervals) && data.intervals.length) intervals = data.intervals.map(normalizeInterval);
+    await saveAll();
+    render();
+    setMsg($('#dataMsg'), 'Импортировано: машин ' + addedCars + ', записей ' + added + ' (дубликатов пропущено: ' + skipped + ').', 'ok');
+  };
+  reader.onerror = () => setMsg($('#dataMsg'), 'Не удалось прочитать файл.', 'err');
+  reader.readAsText(file, 'utf-8');
+}
+
+/* ------------------------------------------------------------ init */
+function fillSelects() {
+  const ti = $('#fTypeIn'), tf = $('#fType');
+  SERVICE_TYPES.forEach((t) => {
+    ti.add(new Option(t, t));
+    tf.add(new Option(t, t));
+  });
+  $('#fDate').value = todayISO();
+}
+
+document.addEventListener('DOMContentLoaded', async function () {
+  fillSelects();
+  await Store.init();
+  updateStorageUI();
+  await loadAll();
+
+  ['#fFrom', '#fTo', '#fType'].forEach((sel) => $(sel).addEventListener('change', render));
+  $('#resetFilters').addEventListener('click', () => {
+    $('#fFrom').value = ''; $('#fTo').value = ''; $('#fType').value = '';
+    render();
+  });
+  $('#carForm').addEventListener('submit', submitCar);
+  $('#carCancel').addEventListener('click', () => { exitCarEdit(); setMsg($('#carMsg'), 'Правка отменена.'); });
+  $('#entryForm').addEventListener('submit', submitEntry);
+  $('#cancelEdit').addEventListener('click', () => { exitEdit(); setMsg($('#formMsg'), 'Правка отменена.'); });
+  $('#toggleIntervals').addEventListener('click', () => {
+    const box = $('#intervalsBox');
+    box.hidden = !box.hidden;
+    if (!box.hidden) renderIntervalsEditor();
+  });
+  $('#saveIntervals').addEventListener('click', saveIntervals);
+  $('#importJson').addEventListener('change', (e) => {
+    importFile(e.target.files && e.target.files[0], 'merge');
+    e.target.value = '';
+  });
+  $('#importBackup').addEventListener('change', (e) => {
+    importFile(e.target.files && e.target.files[0], 'replace');
+    e.target.value = '';
+  });
+
+  setupVoice();
+  setupExport();
+  render();
+  window.__cars = {
+    get cars() { return cars; },
+    get entries() { return entries; },
+    get currentCarId() { return currentCarId; },
+    get intervals() { return intervals; },
+    applySpoken: applySpoken,
+    buildCSV: buildCSV,
+    buildJSON: buildJSON,
+    Store: Store,
+    setCar(id) { currentCarId = id; render(); }
+  };
+});
+</script>
+<script>
+(function () {
+  // Service worker нужен только на https/http. На file:// его нет — это не ошибка.
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol === 'file:') return;
+  window.addEventListener('load', function () {
+    try {
+      navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function (err) {
+        console.warn('Service worker не зарегистрирован:', err);
+      });
+    } catch (err) {
+      console.warn('Service worker недоступен:', err);
+    }
+  });
+})();
+</script>
+</body>
+</html>
