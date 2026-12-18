@@ -200,6 +200,19 @@ legend { font-size: 12px; color: var(--muted); letter-spacing: .06em; text-trans
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .btn-row > * { flex: 1 1 150px; }
 
+/* быстрое добавление машины */
+.quick-add { margin: 0 0 16px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); }
+.quick-add h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.quick-add .hint { margin: 0 0 10px; }
+.quick-add-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn {
+  font: inherit; font-size: 14px; cursor: pointer; color: var(--text); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; min-height: 44px;
+}
+.chip-btn:active { filter: brightness(.92); }
+.chip-btn:focus-visible { outline: 2px solid var(--accent, #ff9d6e); outline-offset: 2px; }
+.quick-add .privacy-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+
 /* таблица */
 .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table.entries { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 720px; }
@@ -310,11 +323,11 @@ table.entries tbody tr:last-child td { border-bottom: none; }
     </ul>
     <p>Регулярно жмите <b>«Сохранить копию»</b> и храните файл (например, в облаке). <b>«Загрузить копию»</b> восстановит данные из файла.</p>
 
-    <h3>Перенос данных из онлайн-версии</h3>
+    <h3>Перенос данных между устройствами</h3>
     <ul>
-      <li>В онлайн-версии <b>cars.spru.run</b> нажмите <b>«Экспорт JSON»</b> — скачается cars.json.</li>
-      <li>Здесь нажмите <b>«Импорт JSON»</b> и выберите cars.json — машины и записи появятся здесь. Дубликаты не создаются: импорт ничего не перезаписывает бездублирующим образом.</li>
-      <li>Обратно: <b>«Экспорт JSON»</b> здесь → этот файл можно использовать как резервную копию (в онлайн-версии импорта нет).</li>
+      <li>Нажмите <b>«Экспорт JSON»</b> — скачается файл с машинами и записями.</li>
+      <li>На другом устройстве нажмите <b>«Импорт JSON»</b> (или <b>«Загрузить копию»</b>) и выберите этот файл — данные появятся. Дубликаты не создаются.</li>
+      <li>Общих данных и общего сервера нет: каждый файл — только ваши собственные записи.</li>
     </ul>
 
     <h3>Голосовой ввод</h3>
@@ -329,6 +342,24 @@ table.entries tbody tr:last-child td { border-bottom: none; }
       <span class="count-badge" id="carsBadge">0</span>
     </div>
     <div class="cars-grid" id="carsGrid"></div>
+
+    <div class="quick-add" id="quickAdd">
+      <h3>Быстрое добавление</h3>
+      <p class="hint">Нажмите на модель — машина добавится сразу. Данные по ней потом заполняете вы сами.</p>
+      <div class="quick-add-row" id="quickAddRow">
+        <button type="button" class="chip-btn" data-brand="Kia" data-model="Sorento">Kia Sorento</button>
+        <button type="button" class="chip-btn" data-brand="Kia" data-model="Sportage">Kia Sportage</button>
+        <button type="button" class="chip-btn" data-brand="Nissan" data-model="X-Trail">Nissan X-Trail</button>
+        <button type="button" class="chip-btn" data-brand="Toyota" data-model="Camry">Toyota Camry</button>
+        <button type="button" class="chip-btn" data-brand="Lada" data-model="Vesta">Lada Vesta</button>
+        <button type="button" class="chip-btn" data-brand="Honda" data-model="CR-V">Honda CR-V</button>
+        <button type="button" class="chip-btn" data-brand="Volkswagen" data-model="Tiguan">Volkswagen Tiguan</button>
+        <button type="button" class="chip-btn" data-brand="Lada" data-model="Granta">Lada Granta</button>
+        <button type="button" class="primary-btn secondary" id="quickAddManual">Добавить машину</button>
+      </div>
+      <p class="msg" id="quickAddMsg"></p>
+      <p class="privacy-note">Данные хранятся только в этом браузере — у каждого, кто открыл эту ссылку, свой набор машин и записей. Свои данные никто не увидит.</p>
+    </div>
 
     <form id="carForm" class="entry-form" style="margin-top:14px" autocomplete="off">
       <div class="grid-2">
@@ -923,17 +954,9 @@ async function saveAll() {
   if (!ok) setMsg($('#dataMsg'), 'Хранилище недоступно: данные не сохранятся после закрытия, скачивайте копию.', 'err');
   return ok;
 }
+/* функция-заготовка: автозаполнение списка машин не используется */
 function seedCars() {
-  const presets = [['Kia', 'Sorento'], ['Nissan', 'X-Trail']];
-  presets.forEach((p) => {
-    const exists = cars.some((c) => (c.brand + '|' + c.model).toLowerCase() === (p[0] + '|' + p[1]).toLowerCase());
-    if (!exists) {
-      cars.push({
-        id: nextId(cars), brand: p[0], model: p[1], year: null, mileage: null,
-        vin: '', notes: '', created_at: new Date().toISOString()
-      });
-    }
-  });
+  /* пусто: список машин у каждого пользователя свой, ничего не подставляем */
 }
 async function loadAll() {
   const res = await Store.load();
@@ -943,10 +966,7 @@ async function loadAll() {
   intervals = (st.intervals && st.intervals.length ? st.intervals : DEFAULT_INTERVALS).map(normalizeInterval);
   currentCarId = st.currentCarId ? Number(st.currentCarId) : (cars.length ? cars[0].id : null);
   if (!carById(currentCarId)) currentCarId = cars.length ? cars[0].id : null;
-  const before = cars.length;
-  seedCars();
   if (!carById(currentCarId)) currentCarId = cars.length ? cars[0].id : null;
-  if (cars.length !== before) await saveAll();
   if (Store.lostDataWarning()) {
     setMsg($('#dataMsg'), 'В прошлый раз браузер запретил сохранение, часть данных могла пропасть. Проверьте данные и сохраните копию.', 'err');
   }
@@ -1291,6 +1311,19 @@ async function submitCar(ev) {
     setMsg(msg, 'Машина добавлена.', 'ok');
     $('#cBrand').value = ''; $('#cModel').value = ''; $('#cYear').value = ''; $('#cMileage').value = '';
   }
+  await saveAll();
+  render();
+}
+async function addCarQuick(brand, model) {
+  const msg = $('#quickAddMsg');
+  const dup = cars.some((c) => (c.brand + '|' + c.model).toLowerCase() === (brand + '|' + model).toLowerCase());
+  if (dup) { setMsg(msg, 'Такая машина уже есть в списке.', 'err'); return; }
+  cars.push({
+    id: nextId(cars), brand: brand, model: model, year: null, mileage: null,
+    vin: '', notes: '', created_at: new Date().toISOString()
+  });
+  currentCarId = cars[cars.length - 1].id;
+  setMsg(msg, 'Машина «' + brand + ' ' + model + '» добавлена.', 'ok');
   await saveAll();
   render();
 }
@@ -1820,6 +1853,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     render();
   });
   $('#carForm').addEventListener('submit', submitCar);
+  $('#quickAddRow').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-model]');
+    if (btn) { addCarQuick(btn.dataset.brand, btn.dataset.model); return; }
+    if (e.target.closest('#quickAddManual')) {
+      exitCarEdit();
+      $('#cBrand').focus();
+      setMsg($('#quickAddMsg'), 'Заполните поля формы ниже и нажмите «Сохранить машину».', 'ok');
+    }
+  });
   $('#carCancel').addEventListener('click', () => { exitCarEdit(); setMsg($('#carMsg'), 'Правка отменена.'); });
   $('#entryForm').addEventListener('submit', submitEntry);
   $('#cancelEdit').addEventListener('click', () => { exitEdit(); setMsg($('#formMsg'), 'Правка отменена.'); });
